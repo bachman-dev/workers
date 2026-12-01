@@ -221,6 +221,9 @@ importers:
       hono:
         specifier: 4.13.14
         version: 4.13.14
+      tldts:
+        specifier: 7.5.5
+        version: 7.5.5
     devDependencies:
       '@types/node':
         specifier: 26.6.6

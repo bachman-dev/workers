@@ -278,6 +278,39 @@ function screenCommand(
 }
 
 /**
+ * Builds an autocomplete request for `/screen <subcommand>`, sent as the owner types `target`, or another option.
+ *
+ * @param {string} subcommand - The subcommand's name.
+ * @param {string} target - What's typed in `target` so far.
+ * @param {Presser} presser - Who's typing, and where.
+ * @param {string} focus - The option being typed in; `target` unless a test needs another one focused.
+ * @returns {Record<string, unknown>} The interaction, as Discord would send it.
+ */
+function screenAutocomplete(
+  subcommand: string,
+  target: string,
+  presser: Presser,
+  focus = "target",
+): Record<string, unknown> {
+  const options: Record<string, unknown>[] = [
+    { type: ApplicationCommandOptionType.String, name: "target", value: target, focused: focus === "target" },
+  ];
+  if (focus !== "target") {
+    options.push({ type: ApplicationCommandOptionType.String, name: focus, value: "", focused: true });
+  }
+  return {
+    ...base(presser),
+    type: InteractionType.ApplicationCommandAutocomplete,
+    data: {
+      id: "900000000000000009",
+      name: "screen",
+      type: ApplicationCommandType.ChatInput,
+      options: [{ type: ApplicationCommandOptionType.Subcommand, name: subcommand, options }],
+    },
+  };
+}
+
+/**
  * Builds a string option.
  *
  * @param {string} name - The option's name.
@@ -323,6 +356,7 @@ export {
   OWNER_ID,
   ping,
   responseBody,
+  screenAutocomplete,
   screenCommand,
   sendInteraction,
   storedRule,
