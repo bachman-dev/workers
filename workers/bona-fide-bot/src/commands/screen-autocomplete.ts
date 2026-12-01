@@ -152,8 +152,9 @@ function relate(rule: StoredRule, value: string, typed: Typed): Relation | null 
       return Relation.SameParent;
     }
   }
-  // While the host has no parent domain yet, it's still being typed
-  if (typed.parent === null && rule.pattern.includes(typed.text)) {
+  // The target may still be being typed, and tldts finds a parent as soon as there's a dot (`example.c`), so rules that
+  // contain it always come last
+  if (rule.pattern.includes(typed.text)) {
     return Relation.Substring;
   }
   return null;

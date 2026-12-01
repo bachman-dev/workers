@@ -169,6 +169,27 @@ const cases: Case[] = [
     values: ["jane@exa", "jane@example.com", "jane@example.org"],
   },
   {
+    name: "an address whose domain is half typed still finds the address it's part of",
+    input: "jane@example.c",
+    subcommand: "allow",
+    rules: EXAMPLE_RULES,
+    values: ["jane@example.c", "jane@example.com"],
+  },
+  {
+    name: "a domain that's a prefix of others shows them after its related rules, once each",
+    input: "example.co",
+    subcommand: "allow",
+    rules: [...EXAMPLE_RULES, org("example.co.uk"), domain("example.org"), address("ann@shop.example.co")],
+    values: [
+      "example.co",
+      "ann@shop.example.co",
+      "jane@example.com",
+      "john@example.com",
+      "example.com",
+      "org:example.co.uk",
+    ],
+  },
+  {
     name: "a +tag and mixed case still find the address, and aren't offered as new",
     input: "  Jane+News@Example.COM. ",
     subcommand: "allow",
