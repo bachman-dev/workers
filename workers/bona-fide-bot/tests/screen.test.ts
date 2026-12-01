@@ -2,6 +2,7 @@ import { InteractionResponseType, MessageFlags } from "@bachman-dev/workers-shar
 import type { StoredRule } from "@bachman-dev/workers-shared/screener";
 import { describe, expect, it, vi } from "vitest";
 
+import screen from "../src/commands/screen.ts";
 import {
   OWNER_ID,
   STRANGER_ID,
@@ -10,6 +11,7 @@ import {
   fakeScreener,
   makeSigningKeys,
   responseBody,
+  screenAutocomplete,
   screenCommand,
   sendInteraction,
   storedRule,
@@ -58,6 +60,46 @@ async function readReply(response: Response): Promise<Reply> {
     flags: "flags" in body.data ? body.data.flags : undefined,
     allowedMentions: "allowed_mentions" in body.data ? body.data.allowed_mentions : undefined,
   };
+}
+
+/**
+ * Reads an autocomplete result from the worker's response, failing the test if it isn't one.
+ *
+ * @param {Response} response - The worker's response.
+ * @returns {Promise<unknown>} The choices it offers.
+ */
+async function readChoices(response: Response): Promise<unknown> {
+  expect(response.status).toBe(200);
+  const body = await responseBody(response);
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !("type" in body) ||
+    body.type !== InteractionResponseType.ApplicationCommandAutocompleteResult ||
+    !("data" in body) ||
+    typeof body.data !== "object" ||
+    body.data === null ||
+    !("choices" in body.data)
+  ) {
+    throw new TypeError("Expected an autocomplete result");
+  }
+  expect(Object.keys(body.data)).toStrictEqual(["choices"]);
+  return body.data.choices;
+}
+
+/**
+ * Sends a /screen autocomplete request and reads the choices.
+ *
+ * @param {Parameters<typeof screenAutocomplete>} args - The subcommand, what's typed, who's typing, and the focus.
+ * @param {ReturnType<typeof fakeScreener> | null} fake - The Screener to answer it, or `null` to leave it unbound.
+ * @returns {Promise<unknown>} The choices.
+ */
+async function autocomplete(
+  args: Parameters<typeof screenAutocomplete>,
+  fake: ReturnType<typeof fakeScreener> | null,
+): Promise<unknown> {
+  const bindings = fake === null ? envWith(keys) : envWith(keys, fake.screener);
+  return await readChoices(await sendInteraction(screenAutocomplete(...args), bindings, keys));
 }
 
 /**
@@ -342,5 +384,132 @@ describe("/screen", () => {
     const response = await sendInteraction(command, envWith(keys, fakeScreener().screener), keys);
 
     expect(response.status).toBe(501);
+  });
+});
+
+describe("/screen autocomplete", () => {
+  const rules = [
+    storedRule({ kind: "address", pattern: "jane@example.com", note: "Newsletter" }),
+    storedRule({ kind: "address", pattern: "john@example.com" }),
+    storedRule({ kind: "domain", pattern: "example.com", list: "deny" }),
+    storedRule({ kind: "domain", pattern: "example.org" }),
+  ];
+
+  it("suggests the rules for a domain, with one call to the Screener", async () => {
+    expect.hasAssertions();
+    const fake = fakeScreener({ listSenders: async () => await Promise.resolve(rules) });
+
+    const choices = await autocomplete(["allow", "example.com", OWNER], fake);
+
+    expect(fake.calls).toStrictEqual([{ method: "listSenders", args: [] }]);
+    expect(choices).toStrictEqual([
+      { name: "example.com · domain · deny", value: "example.com" },
+      { name: "jane@example.com · address · allow · Newsletter", value: "jane@example.com" },
+      { name: "john@example.com · address · allow", value: "john@example.com" },
+    ]);
+  });
+
+  it("offers a new address first, then the rules for its domain", async () => {
+    expect.hasAssertions();
+    const fake = fakeScreener({ listSenders: async () => await Promise.resolve(rules) });
+
+    const choices = await autocomplete(["deny", "new@example.com", { in: "dm", userId: OWNER_ID }], fake);
+
+    expect(choices).toStrictEqual([
+      { name: "new@example.com · new rule", value: "new@example.com" },
+      { name: "jane@example.com · address · allow · Newsletter", value: "jane@example.com" },
+      { name: "john@example.com · address · allow", value: "john@example.com" },
+      { name: "example.com · domain · deny", value: "example.com" },
+    ]);
+  });
+
+  it("lists rules to remove before anything is typed", async () => {
+    expect.hasAssertions();
+    const fake = fakeScreener({ listSenders: async () => await Promise.resolve(rules) });
+
+    const choices = await autocomplete(["remove", "", OWNER], fake);
+
+    expect(choices).toStrictEqual([
+      { name: "jane@example.com · address · allow · Newsletter", value: "jane@example.com" },
+      { name: "john@example.com · address · allow", value: "john@example.com" },
+      { name: "example.com · domain · deny", value: "example.com" },
+      { name: "example.org · domain · allow", value: "example.org" },
+    ]);
+  });
+
+  it.for([
+    { where: "in a server", presser: { in: "guild", userId: STRANGER_ID } },
+    { where: "in a DM", presser: { in: "dm", userId: STRANGER_ID } },
+  ] as const)("suggests nothing to anyone but the owner $where, without calling the Screener", async ({ presser }) => {
+    expect.hasAssertions();
+    const fake = fakeScreener({ listSenders: async () => await Promise.resolve(rules) });
+
+    const choices = await autocomplete(["allow", "example.com", presser], fake);
+
+    expect(choices).toStrictEqual([]);
+    expect(fake.calls).toStrictEqual([]);
+  });
+
+  it("suggests nothing while another option is being typed", async () => {
+    expect.hasAssertions();
+    const fake = fakeScreener({ listSenders: async () => await Promise.resolve(rules) });
+
+    const choices = await autocomplete(["allow", "example.com", OWNER, "note"], fake);
+
+    expect(choices).toStrictEqual([]);
+    expect(fake.calls).toStrictEqual([]);
+  });
+
+  it("suggests nothing for /screen list", async () => {
+    expect.hasAssertions();
+    const fake = fakeScreener({ listSenders: async () => await Promise.resolve(rules) });
+
+    const choices = await autocomplete(["list", "example.com", OWNER], fake);
+
+    expect(choices).toStrictEqual([]);
+    expect(fake.calls).toStrictEqual([]);
+  });
+
+  it("suggests nothing where SCREENER isn't bound", async () => {
+    expect.hasAssertions();
+
+    const choices = await autocomplete(["allow", "example.com", OWNER], null);
+
+    expect(choices).toStrictEqual([]);
+  });
+
+  it("suggests nothing, and logs, when the Screener can't be reached", async () => {
+    expect.hasAssertions();
+    const errors = vi.spyOn(console, "error");
+    const fake = fakeScreener({ listSenders: async () => await Promise.reject(new Error("No such method")) });
+
+    const choices = await autocomplete(["remove", "example.com", OWNER], fake);
+
+    expect(choices).toStrictEqual([]);
+    expect(errors).toHaveBeenCalledOnce();
+  });
+
+  it("suggests nothing for a command the bot doesn't have, instead of a 501", async () => {
+    expect.hasAssertions();
+    const fake = fakeScreener();
+    const request = screenAutocomplete("allow", "example.com", OWNER);
+    const other = { ...request, data: { id: "1", name: "other", type: 1, options: [] } };
+
+    const choices = await readChoices(await sendInteraction(other, envWith(keys, fake.screener), keys));
+
+    expect(choices).toStrictEqual([]);
+    expect(fake.calls).toStrictEqual([]);
+  });
+
+  it("asks Discord to autocomplete target in allow, deny and remove, but not list's fixed choices", () => {
+    expect.hasAssertions();
+
+    expect(screen.data.options).toMatchObject([
+      { name: "allow", options: [{ name: "target", autocomplete: true }, { name: "note" }, { name: "seed" }] },
+      { name: "deny", options: [{ name: "target", autocomplete: true }, { name: "note" }, { name: "seed" }] },
+      { name: "remove", options: [{ name: "target", autocomplete: true }] },
+      { name: "list", options: [{ name: "list", choices: [{ value: "allow" }, { value: "deny" }] }] },
+    ]);
+    expect(JSON.stringify(screen.data.options?.at(-1))).not.toContain("autocomplete");
   });
 });

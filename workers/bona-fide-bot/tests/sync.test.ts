@@ -45,7 +45,12 @@ describe("command sync", () => {
           data: {
             name: "screen",
             default_member_permissions: "0",
-            options: [{ name: "allow" }, { name: "deny" }, { name: "remove" }, { name: "list" }],
+            options: [
+              { name: "allow", options: [{ name: "target", autocomplete: true }, { name: "note" }, { name: "seed" }] },
+              { name: "deny", options: [{ name: "target", autocomplete: true }, { name: "note" }, { name: "seed" }] },
+              { name: "remove", options: [{ name: "target", autocomplete: true }] },
+              { name: "list", options: [{ name: "list", choices: [{ value: "allow" }, { value: "deny" }] }] },
+            ],
           },
         },
       ],

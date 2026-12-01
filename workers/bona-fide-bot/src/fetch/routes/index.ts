@@ -1,4 +1,5 @@
 import {
+  type APIApplicationCommandAutocompleteResponse,
   type APIInteraction,
   type APIInteractionResponsePong,
   InteractionResponseType,
@@ -29,6 +30,15 @@ index.post("/", verifiedDiscordRequest, async (ctx) => {
         return ctx.json(await command.handleCommand(interaction, ctx.env));
       }
       throw new HTTPException(HTTPStatusCode.NotImplemented);
+    }
+    case InteractionType.ApplicationCommandAutocomplete: {
+      // A command the bot doesn't have gets no suggestions; Discord shows nothing either way
+      const command = findCommand(interaction.data.name);
+      const choices = command?.type === "chat" ? await command.handleAutocomplete(interaction, ctx.env) : [];
+      return ctx.json({
+        type: InteractionResponseType.ApplicationCommandAutocompleteResult,
+        data: { choices },
+      } satisfies APIApplicationCommandAutocompleteResponse);
     }
     case InteractionType.MessageComponent:
       if (interaction.data.custom_id.startsWith(SCREEN_BUTTON_PREFIX)) {

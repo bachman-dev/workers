@@ -1,6 +1,8 @@
 import {
+  type APIApplicationCommandAutocompleteInteraction,
   type APIApplicationCommandBasicOption,
   type APIApplicationCommandInteractionDataBasicOption,
+  type APIApplicationCommandOptionChoice,
   type APIChatInputApplicationCommandInteraction,
   type APIInteractionResponseChannelMessageWithSource,
   ApplicationCommandOptionType,
@@ -22,6 +24,7 @@ import { log } from "@bachman-dev/workers-shared/util";
 
 import { ephemeral, isOwner } from "../fetch/interactions/reply.ts";
 import type { Env } from "../types/cloudflare.ts";
+import { type TargetSubcommand, suggestTargets } from "./screen-autocomplete.ts";
 
 /** Discord's longest message. */
 const MAX_MESSAGE_LENGTH = 2000;
@@ -32,6 +35,8 @@ const ORG_PREFIX = "org:";
 
 const LIST_LABELS: Readonly<Record<RuleList, string>> = { allow: "Allow", deny: "Deny" };
 const LISTS: readonly RuleList[] = ["allow", "deny"];
+/** The subcommands whose `target` Discord autocompletes. */
+const TARGET_SUBCOMMANDS: readonly TargetSubcommand[] = ["allow", "deny", "remove"];
 
 /** The subcommands of /screen. */
 type Subcommand = "allow" | "deny" | "remove" | "list";
@@ -45,6 +50,7 @@ const TARGET_OPTION = {
   description: "An address, a domain for that exact host, or org:<domain> for a domain and its subdomains",
   required: true,
   max_length: MAX_TARGET_LENGTH,
+  autocomplete: true,
 } as const;
 
 /**
@@ -341,11 +347,49 @@ async function handleCommand(
   }
 }
 
+/**
+ * Suggests targets for /screen allow, deny and remove from the sender rules, as the owner types. Anyone else gets no
+ * suggestions, so the rules never show to them. Discord gives an autocomplete reply 3 seconds with no way to defer it,
+ * so this makes one call to the Screener, and answers with no suggestions if it fails.
+ *
+ * @param {APIApplicationCommandAutocompleteInteraction} interaction - The autocomplete request.
+ * @param {Env} env - The worker's bindings.
+ * @returns {Promise<APIApplicationCommandOptionChoice[]>} The suggestions, or none.
+ */
+async function handleAutocomplete(
+  interaction: APIApplicationCommandAutocompleteInteraction,
+  env: Env,
+): Promise<APIApplicationCommandOptionChoice[]> {
+  if (!isOwner(interaction, env)) {
+    return [];
+  }
+  const [option] = interaction.data.options;
+  if (option?.type !== ApplicationCommandOptionType.Subcommand) {
+    return [];
+  }
+  const subcommand = TARGET_SUBCOMMANDS.find((name) => name === option.name);
+  const focused = option.options?.find((candidate) => "focused" in candidate && candidate.focused);
+  if (
+    subcommand === undefined ||
+    focused?.name !== TARGET_OPTION.name ||
+    focused.type !== ApplicationCommandOptionType.String ||
+    env.SCREENER === undefined
+  ) {
+    return [];
+  }
+  try {
+    return suggestTargets(focused.value, subcommand, await env.SCREENER.listSenders());
+  } catch (error) {
+    log("error", `Couldn't suggest targets for /screen ${subcommand}`, error);
+    return [];
+  }
+}
+
 const screen: DiscordChatCommand<Env> = {
   type: "chat",
   scope: "guild",
   data,
-  handleAutocomplete: () => [],
+  handleAutocomplete,
   handleCommand,
   isEphemeral: true,
   isLongRunning: false,
