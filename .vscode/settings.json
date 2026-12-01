@@ -3,6 +3,9 @@
     "**/.gitignore": "Root - .gitignore",
     "**/**.*": "Root - ${filename}.${extname}",
     "**/packages/workers-shared/**/**.*": "Shared - ${filename}.${extname}",
+    "**/workers/bona-fide-bot/**/**.*": "Bona Fide Bot - ${filename}.${extname}",
+    "**/workers/discord/**/**.*": "Discord - ${filename}.${extname}",
+    "**/workers/mail-screener/**/**.*": "Mail Screener - ${filename}.${extname}",
     "**/workers/workers-bachman-dev/**/**.*": "Root Worker - ${filename}.${extname}",
     "**/workers/webhooks/**/**.*": "Webhooks - ${filename}.${extname}"
   }
