@@ -222,8 +222,8 @@ importers:
         specifier: 4.13.23
         version: 4.13.23
       tldts:
-        specifier: 7.5.5
-        version: 7.5.5
+        specifier: 7.6.4
+        version: 7.6.4
     devDependencies:
       '@types/node':
         specifier: 26.6.6
@@ -254,8 +254,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/workers-shared
       tldts:
-        specifier: 7.5.5
-        version: 7.5.5
+        specifier: 7.6.4
+        version: 7.6.4
 
   workers/webhooks:
     dependencies:
@@ -2281,11 +2281,11 @@ packages:
   tinyps@0.5.2:
     resolution: {integrity: sha512-sYhvdbpuo2rGE7u/jPUMiZz4H2LCaOodUtRD9ot4DLNFQbr884g9zozoJnxLI+1r4hXqWkmdHUl8Yig2Rllxxw==}
 
-  tldts-core@7.6.2:
-    resolution: {integrity: sha512-/ZG+gignPzfgtpWNnbS7AKcU1ptt9jDqhIlr7vHOaw/Psz6HjXyB2CeFS3RrUGYwER/Q4F6IS8+9rZuYfRUz+Q==}
+  tldts-core@7.6.4:
+    resolution: {integrity: sha512-QywQ9lgQyZMuc3NVlqmuxHOhlwirSdvgD/vDLvX8dZYcYgy1cdri5rY/TXDHcF4J3VBSdJLcJNIJI6zGJ7jE+w==}
 
-  tldts@7.5.5:
-    resolution: {integrity: sha512-Hy6IImaWALzJOgCIss4gIFi4G0M9lqk95pFKCUVxQPZw+biZ1Pv6f28JpYgahpJB+BufA0HYsIU/aP/WIx3KRg==}
+  tldts@7.6.4:
+    resolution: {integrity: sha512-wp+ZdvQyov404xynNcjbXoJyeGM28W/aCwMmry/rJ+Y0SsObukJYkWwuxWGbNpIjeqMaEbNUtXPNtPPfI5cTFA==}
     hasBin: true
 
   tr46@0.0.3:
@@ -3745,11 +3745,11 @@ snapshots:
 
   tinyps@0.5.2: {}
 
-  tldts-core@7.6.2: {}
+  tldts-core@7.6.4: {}
 
-  tldts@7.5.5:
+  tldts@7.6.4:
     dependencies:
-      tldts-core: 7.6.2
+      tldts-core: 7.6.4
 
   tr46@0.0.3: {}
 
