@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@bachman-dev/oxc-config": "0.4.0",
-    "@cloudflare/vitest-plugin": "1.10.2",
+    "@cloudflare/vitest-plugin": "1.10.3",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "oxlint-tsgolint": "7.0.2009",
