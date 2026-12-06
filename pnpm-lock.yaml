@@ -219,8 +219,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/workers-shared
       hono:
-        specifier: 4.13.14
-        version: 4.13.14
+        specifier: 4.13.23
+        version: 4.13.23
       tldts:
         specifier: 7.5.5
         version: 7.5.5
@@ -263,8 +263,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/workers-shared
       hono:
-        specifier: 4.13.14
-        version: 4.13.14
+        specifier: 4.13.23
+        version: 4.13.23
     devDependencies:
       '@types/node':
         specifier: 26.6.6
@@ -2017,8 +2017,8 @@ packages:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
 
-  hono@4.13.14:
-    resolution: {integrity: sha512-yhRLQ21U6qa9Hsu2N7Qcbh8tE+WKEcoErjIo56LeSGiGXGp9sA7UpE86Ui9uexb61KakiGwuHMn2QdV7w6i6kQ==}
+  hono@4.13.23:
+    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
     engines: {node: '>=16.9.0'}
 
   hookable@6.1.2:
@@ -3740,7 +3740,7 @@ snapshots:
     dependencies:
       function-bind: 1.1.2
 
-  hono@4.13.14: {}
+  hono@4.13.23: {}
 
   hookable@6.1.2: {}
 
