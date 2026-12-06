@@ -13,7 +13,7 @@
   "dependencies": {
     "@bachman-dev/workers-shared": "workspace:*",
     "hono": "4.13.23",
-    "tldts": "7.5.5"
+    "tldts": "7.6.4"
   },
   "devDependencies": {
     "@types/node": "26.6.11"
