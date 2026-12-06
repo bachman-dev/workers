@@ -205,7 +205,7 @@ async function sendRefPost(message: Message<DiscordPostQueueBody>, ref: string, 
     return;
   }
 
-  let sent: APIMessage | undefined = undefined;
+  let sent: APIMessage | undefined;
   let poster: MessageRefPoster;
   switch (queued.format) {
     case "message": {
@@ -313,7 +313,7 @@ export default {
       // Posts go first, so a post and an edit to it in the same batch land in order. A failed post retries the posts
       // that weren't acked, but only once the batch's edits, deletes and command syncs have had their turn.
       let postsFailed = false;
-      let postError: unknown = undefined;
+      let postError: unknown;
       try {
         await sendPosts(posts, context);
       } catch (error) {
