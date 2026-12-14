@@ -1,3 +1,4 @@
+import { type MakeURLSearchParamsOptions, makeURLSearchParams as makeDiscordURLSearchParams } from "@discordjs/rest";
 import {
   type APIMessageComponent,
   type APIMessageTopLevelComponent,
@@ -145,6 +146,24 @@ export function splitComponentsToMessages<Format extends MessageFormat>(
   }
 
   return { messages, indices, errors };
+}
+
+/**
+ * Builds a REST request's query string with `@discordjs/rest`'s `makeURLSearchParams`, returned as the runtime's global
+ * `URLSearchParams`. `@discordjs/rest` declares its helper as returning Node's `url.URLSearchParams` but types
+ * `RequestData.query` as the global class. Under the Workers types those are two different classes, so passing its
+ * result straight to `REST` trips `no-unsafe-class-instance-assignment`. Copying the parameters into a new global
+ * instance keeps the declared types in line without an assertion.
+ *
+ * @param {Readonly<ParametersType>} [parameters] - The query parameters. `undefined` and `null` values are left out.
+ * @param {MakeURLSearchParamsOptions} [options] - How to serialize array values.
+ * @returns {URLSearchParams} The populated query parameters.
+ */
+export function makeURLSearchParams<ParametersType extends object>(
+  parameters?: Readonly<ParametersType>,
+  options?: MakeURLSearchParamsOptions,
+): URLSearchParams {
+  return new URLSearchParams(makeDiscordURLSearchParams(parameters, options));
 }
 
 export async function verifyDiscordRequest(

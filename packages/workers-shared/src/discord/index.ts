@@ -21,7 +21,8 @@ export {
   Utils,
 } from "discord-api-types/v10";
 export type * from "discord-api-types/v10";
-export { CDN, makeURLSearchParams, REST } from "@discordjs/rest";
+export { CDN, REST } from "@discordjs/rest";
+export type { MakeURLSearchParamsOptions } from "@discordjs/rest";
 
 export type * from "./gateway.ts";
 export type * from "./interactions.ts";
