@@ -42,7 +42,7 @@
   },
   "dependencies": {
     "@discordjs/rest": "2.6.3",
-    "discord-api-types": "0.38.62"
+    "discord-api-types": "0.38.63"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261210.1",
