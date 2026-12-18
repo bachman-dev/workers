@@ -1,5 +1,5 @@
 import {
-  type APIAuthorizingIntegrationOwnersMap,
+  type APIInteraction,
   ApplicationIntegrationType,
   type REST,
   RESTJSONErrorCodes,
@@ -26,6 +26,15 @@ interface GuildRef {
 /** What {@link leaveUnlessHome} did with a guild. */
 type HomeGuildOutcome = "home" | "left" | "already-gone" | "unconfigured";
 
+/** What {@link checkInteractionAccess} reads from an interaction. */
+type AccessInteraction = Pick<APIInteraction, "authorizing_integration_owners" | "guild_id">;
+
+/**
+ * Whether to answer an interaction: `allowed`, or why not. `other-server` came through another server's install,
+ * `not-member` came from someone outside the home guild, and `unverified` couldn't be checked.
+ */
+type InteractionAccess = "allowed" | "other-server" | "not-member" | "unverified";
+
 /**
  * Finds the home guild: the only server the bot stays in.
  *
@@ -46,6 +55,18 @@ function homeGuildId(env: Pick<Env, "DISCORD_GUILD_ID">): string | null {
 function isUnknownGuildError(error: unknown): boolean {
   return (
     typeof error === "object" && error !== null && "code" in error && error.code === RESTJSONErrorCodes.UnknownGuild
+  );
+}
+
+/**
+ * Checks whether a Discord REST error says the user isn't a member of the guild.
+ *
+ * @param {unknown} error - The error thrown by the REST client.
+ * @returns {boolean} True for Discord's Unknown Member error.
+ */
+function isUnknownMemberError(error: unknown): boolean {
+  return (
+    typeof error === "object" && error !== null && "code" in error && error.code === RESTJSONErrorCodes.UnknownMember
   );
 }
 
@@ -168,22 +189,60 @@ async function leaveOtherGuilds(env: Env, rest: GuildRest): Promise<string[]> {
 }
 
 /**
- * Checks whether an interaction reached the bot only through a server install somewhere other than the home guild. A
- * server can install the app with just the `applications.commands` scope, which adds no bot user to leave, so such an
- * interaction is refused instead. One authorized by the user's own install is fine wherever it happens.
+ * Checks whether a user is in the home guild right now.
  *
- * @param {APIAuthorizingIntegrationOwnersMap | undefined} owners - The interaction's `authorizing_integration_owners`.
- * @param {Env} env - The worker's bindings, which name the home guild.
- * @returns {boolean} Whether to refuse it. Always `false` if `DISCORD_GUILD_ID` isn't set.
+ * @param {string} userId - The user.
+ * @param {string} home - The home guild's ID.
+ * @param {GuildRest} rest - The bot's REST client.
+ * @returns {Promise<InteractionAccess>} `allowed` for a member, `not-member` if Discord says they aren't one, or
+ *   `unverified` if Discord couldn't be asked.
  */
-function isFromOtherGuildInstall(owners: APIAuthorizingIntegrationOwnersMap | undefined, env: Env): boolean {
-  const home = homeGuildId(env);
-  if (home === null || owners === undefined || owners[ApplicationIntegrationType.UserInstall] !== undefined) {
-    return false;
+async function memberAccess(userId: string, home: string, rest: GuildRest): Promise<InteractionAccess> {
+  try {
+    await rest.get(Routes.guildMember(home, userId));
+    return "allowed";
+  } catch (error) {
+    if (isUnknownMemberError(error)) {
+      return "not-member";
+    }
+    log("error", `Couldn't check whether user ${userId} is in the home guild`, error);
+    return "unverified";
   }
-  const guildOwner = owners[ApplicationIntegrationType.GuildInstall];
-  return guildOwner !== undefined && guildOwner !== BOT_DM_OWNER && guildOwner !== home;
 }
 
-export { homeGuildId, isFromOtherGuildInstall, leaveOtherGuilds, leaveUnlessHome };
-export type { GuildRef, GuildRest, HomeGuildOutcome };
+/**
+ * Decides whether to answer an interaction. Anything in the home guild is answered. Outside it:
+ *
+ * - One authorized by the user's own install is answered only while that user is a member of the home guild, since
+ *   installing the app to an account is a perk for Bona Fide's members.
+ * - One authorized only by a server install somewhere else is refused. A server can install the app with just the
+ *   `applications.commands` scope, which adds no bot user to leave.
+ * - One in a DM with the bot through the server install is answered: a DM needs a server in common, and Bona Fide is the
+ *   only one the bot stays in.
+ *
+ * @param {AccessInteraction} interaction - The interaction, which isn't a Ping.
+ * @param {Env} env - The worker's bindings, which name the home guild.
+ * @param {GuildRest} rest - The bot's REST client, to check membership.
+ * @returns {Promise<InteractionAccess>} Whether to answer it, and if not, why. Always `allowed` if `DISCORD_GUILD_ID`
+ *   isn't set.
+ */
+async function checkInteractionAccess(
+  interaction: AccessInteraction,
+  env: Env,
+  rest: GuildRest,
+): Promise<InteractionAccess> {
+  const home = homeGuildId(env);
+  const owners = interaction.authorizing_integration_owners;
+  const guildOwner = owners[ApplicationIntegrationType.GuildInstall];
+  if (home === null || interaction.guild_id === home || guildOwner === home) {
+    return "allowed";
+  }
+  const userOwner = owners[ApplicationIntegrationType.UserInstall];
+  if (userOwner !== undefined) {
+    return await memberAccess(userOwner, home, rest);
+  }
+  return guildOwner === undefined || guildOwner === BOT_DM_OWNER ? "allowed" : "other-server";
+}
+
+export { checkInteractionAccess, homeGuildId, leaveOtherGuilds, leaveUnlessHome };
+export type { AccessInteraction, GuildRef, GuildRest, HomeGuildOutcome, InteractionAccess };

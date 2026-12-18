@@ -9,11 +9,18 @@ import {
 import { describe, expect, it, vi } from "vitest";
 
 import { type DispatchContext, handleDispatch } from "../src/durable/gateway/dispatch/index.ts";
-import { type GuildRef, type GuildRest, leaveOtherGuilds, leaveUnlessHome } from "../src/guilds.ts";
+import {
+  type GuildRef,
+  type GuildRest,
+  checkInteractionAccess,
+  leaveOtherGuilds,
+  leaveUnlessHome,
+} from "../src/guilds.ts";
 import type { Env } from "../src/types/cloudflare.ts";
 import {
   GUILD_ID,
   OWNER_ID,
+  STRANGER_ID,
   envWith,
   fakeScreener,
   makeSigningKeys,
@@ -33,6 +40,8 @@ const HTTP_NOT_FOUND = 404;
 const HTTP_FORBIDDEN = 403;
 const OTHER_GUILD_ID = "510000000000000051";
 const ANOTHER_GUILD_ID = "520000000000000052";
+/** A user whose membership the test outbound service can't report; see vitest.config.ts. */
+const UNCHECKABLE_ID = "450000000000000045";
 const OWNER = { in: "guild", userId: OWNER_ID } as const;
 
 /** A request the fake REST client saw. */
@@ -54,14 +63,20 @@ interface FakeRest {
  * @param {object} options - How it answers.
  * @param {GuildRef[][]} [options.pages] - The pages Get Current User Guilds returns, in order; empty after the last.
  * @param {Map<string, Error>} [options.leaveErrors] - Errors to throw when leaving these guilds, by guild ID.
+ * @param {Error} [options.getError] - An error to throw from every GET instead of answering it.
  * @returns {FakeRest} The client and its calls.
  */
-function fakeRest(options: { pages?: GuildRef[][]; leaveErrors?: Map<string, Error> } = {}): FakeRest {
+function fakeRest(
+  options: { pages?: GuildRef[][]; leaveErrors?: Map<string, Error>; getError?: Error } = {},
+): FakeRest {
   const calls: RestCall[] = [];
   const pages = [...(options.pages ?? [])];
   const rest: GuildRest = {
     get: async (route, request) => {
       calls.push({ method: "get", route, query: request?.query?.toString() ?? "" });
+      if (options.getError !== undefined) {
+        throw options.getError;
+      }
       return await Promise.resolve(pages.shift() ?? []);
     },
     delete: async (route) => {
@@ -142,17 +157,25 @@ function guildCreate(guildId: string): Record<string, unknown> {
  *
  * @param {Record<string, unknown>} interaction - The interaction.
  * @param {Partial<Record<ApplicationIntegrationType, string>>} owners - Its `authorizing_integration_owners`.
- * @returns {Record<string, unknown>} The interaction with those owners.
+ * @param {string} guildId - The server it happened in.
+ * @returns {Record<string, unknown>} The interaction with those owners, in that server.
  */
 function installedBy(
   interaction: Record<string, unknown>,
   owners: Partial<Record<ApplicationIntegrationType, string>>,
+  guildId: string,
 ): Record<string, unknown> {
-  return {
-    ...interaction,
-    guild_id: owners[ApplicationIntegrationType.GuildInstall] ?? GUILD_ID,
-    authorizing_integration_owners: owners,
-  };
+  return { ...interaction, guild_id: guildId, authorizing_integration_owners: owners };
+}
+
+/**
+ * Builds the `authorizing_integration_owners` of an interaction authorized by a user's own install.
+ *
+ * @param {string} userId - The user who installed the app.
+ * @returns {Partial<Record<ApplicationIntegrationType, string>>} The owners.
+ */
+function userInstall(userId: string): Partial<Record<ApplicationIntegrationType, string>> {
+  return { [ApplicationIntegrationType.UserInstall]: userId };
 }
 
 describe("leaving guilds", () => {
@@ -302,33 +325,125 @@ describe("cron guild sweep", () => {
   });
 });
 
-describe("interactions from other servers' installs", () => {
-  it("refuses a command that only another server's install authorized", async () => {
+describe("interaction access", () => {
+  it.for([
+    {
+      name: "allows anything in the home guild without asking Discord",
+      interaction: { guild_id: GUILD_ID, authorizing_integration_owners: userInstall(STRANGER_ID) },
+      expected: "allowed",
+    },
+    {
+      name: "refuses another server's install",
+      interaction: {
+        guild_id: OTHER_GUILD_ID,
+        authorizing_integration_owners: { [ApplicationIntegrationType.GuildInstall]: OTHER_GUILD_ID },
+      },
+      expected: "other-server",
+    },
+    {
+      name: "allows a DM with the bot through the server install",
+      interaction: { authorizing_integration_owners: { [ApplicationIntegrationType.GuildInstall]: "0" } },
+      expected: "allowed",
+    },
+  ])("$name", async ({ interaction, expected }) => {
+    expect.hasAssertions();
+    const { rest, calls } = fakeRest();
+
+    await expect(checkInteractionAccess(interaction, envWith(keys), rest)).resolves.toBe(expected);
+
+    expect(calls).toStrictEqual([]);
+  });
+
+  it("asks Discord whether a user install's user is in the home guild", async () => {
+    expect.hasAssertions();
+    const { rest, calls } = fakeRest();
+    const interaction = { guild_id: OTHER_GUILD_ID, authorizing_integration_owners: userInstall(OWNER_ID) };
+
+    await expect(checkInteractionAccess(interaction, envWith(keys), rest)).resolves.toBe("allowed");
+
+    expect(calls).toStrictEqual([{ method: "get", route: `/guilds/${GUILD_ID}/members/${OWNER_ID}`, query: "" }]);
+  });
+
+  it("turns away a user install's user who isn't in the home guild", async () => {
+    expect.hasAssertions();
+    const { rest } = fakeRest({ getError: discordError(RESTJSONErrorCodes.UnknownMember, HTTP_NOT_FOUND) });
+    const interaction = { authorizing_integration_owners: userInstall(STRANGER_ID) };
+
+    await expect(checkInteractionAccess(interaction, envWith(keys), rest)).resolves.toBe("not-member");
+  });
+
+  it("refuses when Discord can't say whether the user is a member", async () => {
+    expect.hasAssertions();
+    const { rest } = fakeRest({ getError: discordError(RESTJSONErrorCodes.MissingAccess, HTTP_FORBIDDEN) });
+    const errors = vi.spyOn(console, "error");
+    const interaction = { authorizing_integration_owners: userInstall(STRANGER_ID) };
+
+    await expect(checkInteractionAccess(interaction, envWith(keys), rest)).resolves.toBe("unverified");
+
+    expect(errors).toHaveBeenCalledOnce();
+  });
+
+  it("allows anything when DISCORD_GUILD_ID isn't set", async () => {
+    expect.hasAssertions();
+    const { rest, calls } = fakeRest();
+    const interaction = {
+      guild_id: OTHER_GUILD_ID,
+      authorizing_integration_owners: { [ApplicationIntegrationType.GuildInstall]: OTHER_GUILD_ID },
+    };
+
+    await expect(checkInteractionAccess(interaction, unconfiguredEnv(), rest)).resolves.toBe("allowed");
+
+    expect(calls).toStrictEqual([]);
+  });
+});
+
+describe("interactions the bot won't answer", () => {
+  it.for([
+    {
+      name: "only another server's install authorized it",
+      owners: { [ApplicationIntegrationType.GuildInstall]: OTHER_GUILD_ID },
+      presser: OWNER_ID,
+      content: "Bona Fide Bot isn't available in this server.",
+    },
+    {
+      name: "its user installed the app but isn't in Bona Fide",
+      owners: { [ApplicationIntegrationType.UserInstall]: STRANGER_ID },
+      presser: STRANGER_ID,
+      content: "Bona Fide Bot is a perk for members of the Bona Fide server.",
+    },
+    {
+      name: "Discord can't say whether its user is in Bona Fide",
+      owners: { [ApplicationIntegrationType.UserInstall]: UNCHECKABLE_ID },
+      presser: UNCHECKABLE_ID,
+      content: "Couldn't check that you're in the Bona Fide server. Try again in a moment.",
+    },
+  ])("refuses a command when $name", async ({ owners, presser, content }) => {
     expect.hasAssertions();
     const { screener, calls } = fakeScreener();
-    const interaction = installedBy(screenCommand("list", [], OWNER), {
-      [ApplicationIntegrationType.GuildInstall]: OTHER_GUILD_ID,
-    });
+    vi.spyOn(console, "error");
+    const interaction = installedBy(
+      screenCommand("list", [], { in: "guild", userId: presser }),
+      owners,
+      OTHER_GUILD_ID,
+    );
 
     const response = await sendInteraction(interaction, envWith(keys, screener), keys);
 
     await expect(responseBody(response)).resolves.toStrictEqual({
       type: InteractionResponseType.ChannelMessageWithSource,
-      data: {
-        content: "Bona Fide Bot isn't available in this server.",
-        flags: MessageFlags.Ephemeral,
-        allowed_mentions: { parse: [] },
-      },
+      data: { content, flags: MessageFlags.Ephemeral, allowed_mentions: { parse: [] } },
     });
     expect(calls).toStrictEqual([]);
   });
 
-  it("suggests nothing to autocomplete there", async () => {
+  it("suggests nothing to autocomplete from someone outside Bona Fide", async () => {
     expect.hasAssertions();
     const { screener, calls } = fakeScreener();
-    const interaction = installedBy(screenAutocomplete("allow", "example.com", OWNER), {
-      [ApplicationIntegrationType.GuildInstall]: OTHER_GUILD_ID,
-    });
+    const interaction = installedBy(
+      screenAutocomplete("allow", "example.com", { in: "guild", userId: STRANGER_ID }),
+      { [ApplicationIntegrationType.UserInstall]: STRANGER_ID },
+      OTHER_GUILD_ID,
+    );
 
     const response = await sendInteraction(interaction, envWith(keys, screener), keys);
 
@@ -340,33 +455,30 @@ describe("interactions from other servers' installs", () => {
   });
 
   it.for([
-    { name: "the home server's install", owners: { [ApplicationIntegrationType.GuildInstall]: GUILD_ID } },
     {
-      name: "the user's own install, in another server",
+      name: "the home server's install",
+      owners: { [ApplicationIntegrationType.GuildInstall]: GUILD_ID },
+      guildId: GUILD_ID,
+    },
+    {
+      name: "a member's own install, in another server",
       owners: {
         [ApplicationIntegrationType.GuildInstall]: OTHER_GUILD_ID,
         [ApplicationIntegrationType.UserInstall]: OWNER_ID,
       },
+      guildId: OTHER_GUILD_ID,
     },
-  ])("answers a command authorized by $name", async ({ owners }) => {
+  ])("answers a command authorized by $name", async ({ owners, guildId }) => {
     expect.hasAssertions();
     const { screener, calls } = fakeScreener();
-    const interaction = installedBy(screenCommand("allow", [stringOption("target", "example.com")], OWNER), owners);
+    const interaction = installedBy(
+      screenCommand("allow", [stringOption("target", "example.com")], OWNER),
+      owners,
+      guildId,
+    );
 
     await sendInteraction(interaction, envWith(keys, screener), keys);
 
     expect(calls.map((call) => call.method)).toStrictEqual(["addSender"]);
-  });
-
-  it("answers anything when DISCORD_GUILD_ID isn't set", async () => {
-    expect.hasAssertions();
-    const { screener, calls } = fakeScreener();
-    const interaction = installedBy(screenCommand("list", [], OWNER), {
-      [ApplicationIntegrationType.GuildInstall]: OTHER_GUILD_ID,
-    });
-
-    await sendInteraction(interaction, { ...unconfiguredEnv(), SCREENER: screener }, keys);
-
-    expect(calls.map((call) => call.method)).toStrictEqual(["listSenders"]);
   });
 });
