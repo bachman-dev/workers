@@ -1,4 +1,8 @@
-import type { DiscordMessageQueueBody } from "@bachman-dev/workers-shared/discord";
+import {
+  ApplicationIntegrationType,
+  type DiscordMessageQueueBody,
+  InteractionContextType,
+} from "@bachman-dev/workers-shared/discord";
 import { createExecutionContext, createScheduledController } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 
@@ -27,7 +31,7 @@ function captureQueue(bindings: ReturnType<typeof envWith>): DiscordMessageQueue
 }
 
 describe("command sync", () => {
-  it("queues one sync of every command, with /screen as a guild command", async () => {
+  it("queues one sync of every command, with /screen as a guild command for server installs only", async () => {
     expect.hasAssertions();
     const bindings = envWith(keys);
     const sent = captureQueue(bindings);
@@ -45,6 +49,8 @@ describe("command sync", () => {
           data: {
             name: "screen",
             default_member_permissions: "0",
+            integration_types: [ApplicationIntegrationType.GuildInstall],
+            contexts: [InteractionContextType.Guild],
             options: [
               { name: "allow", options: [{ name: "target", autocomplete: true }, { name: "note" }, { name: "seed" }] },
               { name: "deny", options: [{ name: "target", autocomplete: true }, { name: "note" }, { name: "seed" }] },

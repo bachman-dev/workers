@@ -1,10 +1,13 @@
 import type { DispatchHandlers as SharedDispatchHandlers } from "@bachman-dev/workers-shared/discord";
 
+import type { GuildRest } from "../../../guilds.ts";
 import type { Env } from "../../../types/cloudflare.ts";
 
 /** What a dispatch handler gets besides the event itself. */
 export interface DispatchContext {
   env: Env;
+  /** The bot's REST client. */
+  rest: GuildRest;
   shardId: number;
 }
 

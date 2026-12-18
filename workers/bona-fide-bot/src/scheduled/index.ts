@@ -1,8 +1,9 @@
 import { log } from "@bachman-dev/workers-shared/util";
 
 import { queueCommandSync } from "../commands/sync.ts";
-import { getGatewayBot, shardName } from "../durable/gateway/api.ts";
+import { botRest, getGatewayBot, shardName } from "../durable/gateway/api.ts";
 import type { EnsureResult } from "../durable/gateway/types.ts";
+import { leaveOtherGuilds } from "../guilds.ts";
 import type { Env } from "../types/cloudflare.ts";
 
 /**
@@ -46,8 +47,8 @@ async function reconcileShards(env: Env): Promise<void> {
 }
 
 /*
- * Reconciles the Gateway shards, then queues the command sync. Each runs in its own try/catch, so a failed reconcile
- * never skips the sync and a failed sync never hides a failed reconcile.
+ * Reconciles the Gateway shards, leaves any guild but Bona Fide the Gateway missed, then queues the command sync. Each
+ * runs in its own try/catch, so a failed reconcile never skips the rest, and only a failed reconcile fails the run.
  */
 const scheduled: ExportedHandlerScheduledHandler<Env> = async (_controller, env) => {
   let reconcileFailure: { error: unknown } | null = null;
@@ -55,6 +56,11 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (_controller, env)
     await reconcileShards(env);
   } catch (error) {
     reconcileFailure = { error };
+  }
+  try {
+    await leaveOtherGuilds(env, botRest(env.DISCORD_APP_SECRET));
+  } catch (error) {
+    log("error", "Couldn't check which guilds the bot is in", error);
   }
   try {
     await queueCommandSync(env);

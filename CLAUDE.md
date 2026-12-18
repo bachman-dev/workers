@@ -68,7 +68,10 @@ values live in secrets or D1 rows.
   queue bodies. Its Discord API is mocked in `tests/discord.ts`; `pnpm -F discord test:live` hits real Discord and needs
   environment variables, so don't run it.
 - **bona-fide-bot**: Discord bot. It answers interactions over HTTP with Hono, keeps Gateway shards running in Durable
-  Objects (reconciled by a 10-minute cron), and calls mail-screener over a service binding.
+  Objects (reconciled by a 10-minute cron), and calls mail-screener over a service binding. It stays only in the guild
+  `DISCORD_GUILD_ID` names: it leaves any other on Guild Create and in the cron, and refuses interactions authorized only
+  by another server's install. Members of that guild may install it to their own account, so a command for them is
+  `global` with `integration_types: [UserInstall]`; a command for the server sets `GuildInstall` and the `Guild` context.
 - **mail-screener**: Email Worker that screens mail for one domain against sender rules in a Durable Object, and posts
   review cards through the discord worker. Other workers call its `ScreenerService` entrypoint.
 - **webhooks**: receives GitHub webhooks and posts them to Discord. `src/types/github.ts` is generated

@@ -10,8 +10,16 @@
   },
   "secrets": {
     // BASE_PATH: the interactions route. DISCORD_APP_ID, DISCORD_APP_SECRET, DISCORD_PUBLIC_KEY: the bot's application.
+    // DISCORD_GUILD_ID: the Bona Fide server, the only one the bot stays in; it leaves any other it's added to.
     // DISCORD_OWNER_ID: the Discord user who may press review buttons and run /screen.
-    "required": ["BASE_PATH", "DISCORD_APP_ID", "DISCORD_APP_SECRET", "DISCORD_OWNER_ID", "DISCORD_PUBLIC_KEY"],
+    "required": [
+      "BASE_PATH",
+      "DISCORD_APP_ID",
+      "DISCORD_APP_SECRET",
+      "DISCORD_GUILD_ID",
+      "DISCORD_OWNER_ID",
+      "DISCORD_PUBLIC_KEY",
+    ],
   },
   "queues": {
     "producers": [

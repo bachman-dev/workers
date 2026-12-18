@@ -11,7 +11,9 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 
 import { findCommand } from "../../commands/index.ts";
+import { isFromOtherGuildInstall } from "../../guilds.ts";
 import type { Env } from "../../types/cloudflare.ts";
+import { ephemeral } from "../interactions/reply.ts";
 import handleScreenButton, { SCREEN_BUTTON_PREFIX } from "../interactions/screen-button.ts";
 import verifiedDiscordRequest from "../middleware/discord.ts";
 
@@ -21,6 +23,20 @@ index.get("/", (ctx) => ctx.json({ success: true, message: "Point Discord to thi
 
 index.post("/", verifiedDiscordRequest, async (ctx) => {
   const interaction = await ctx.req.json<APIInteraction>();
+  if (
+    interaction.type !== InteractionType.Ping &&
+    isFromOtherGuildInstall(interaction.authorizing_integration_owners, ctx.env)
+  ) {
+    // Installed to another server without the bot user, which can't be made to leave, so answer nothing there
+    return ctx.json(
+      interaction.type === InteractionType.ApplicationCommandAutocomplete
+        ? ({
+            type: InteractionResponseType.ApplicationCommandAutocompleteResult,
+            data: { choices: [] },
+          } satisfies APIApplicationCommandAutocompleteResponse)
+        : ephemeral("Bona Fide Bot isn't available in this server."),
+    );
+  }
   switch (interaction.type) {
     case InteractionType.Ping:
       return ctx.json({ type: InteractionResponseType.Pong } satisfies APIInteractionResponsePong);

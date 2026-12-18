@@ -21,6 +21,7 @@ export default defineConfig({
           BASE_PATH: "/interactions",
           DISCORD_APP_ID: "100000000000000001",
           DISCORD_APP_SECRET: "placeholder-app-secret",
+          DISCORD_GUILD_ID: "500000000000000005",
           DISCORD_OWNER_ID: "300000000000000003",
           DISCORD_PUBLIC_KEY: "00".repeat(PUBLIC_KEY_BYTES),
         },
