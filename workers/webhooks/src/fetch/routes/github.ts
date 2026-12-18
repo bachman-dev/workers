@@ -15,7 +15,7 @@ github.get("/", (ctx) => ctx.json({ success: true, message: "Point GitHub to thi
 github.post("/", validGithubWebhookHeaders, verifiedGithubWebhook, async (ctx) => {
   const { deliveryId, event } = ctx.req.valid("header");
   // The raw body stream was already consumed by signature verification; read Hono's cached copy instead
-  const webhook = { event, payload: await ctx.req.json<unknown>() };
+  const webhook = { event, payload: await ctx.req.json() };
   // Always true, since the headers were validated; it narrows the payload to the X-GitHub-Event header's event
   if (!isGithubWebhookEvent(webhook)) {
     throw new HTTPException(HTTPStatusCode.BadRequest);
