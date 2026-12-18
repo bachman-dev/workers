@@ -1,5 +1,6 @@
 import {
   type APICollapsibleComponent,
+  type APICollapsibleItem,
   type APIComponentInContainer,
   type APIContainerComponent,
   type APITextDisplayComponent,
@@ -8,12 +9,14 @@ import {
   SeparatorSpacingSize,
 } from "@bachman-dev/workers-shared/discord";
 
-import { escapeMarkdown, linkLabel, truncate } from "./markdown.ts";
+import { escapeMarkdown, estimateMobileLines, linkLabel, truncate } from "./markdown.ts";
 
 const MAX_TITLE_LENGTH = 200;
 const MAX_LINK_LABEL_LENGTH = 200;
 // Discord limits button labels to 80 characters
 const MAX_BUTTON_LABEL_LENGTH = 80;
+// Collapsed sections longer than this many lines on Discord mobile start collapsed; shorter ones start expanded
+const MAX_EXPANDED_LINES = 3;
 
 /**
  * Builds a masked markdown link, or just the escaped label if there is no URL.
@@ -42,7 +45,9 @@ function textDisplay(content: string): APITextDisplayComponent {
 }
 
 /**
- * Builds a collapsible with a single collapsed item, so long text such as a comment body doesn't fill the channel.
+ * Builds a collapsible with a single item, so long text such as a comment body doesn't fill the channel. The item
+ * starts collapsed if its text would take up more than {@link MAX_EXPANDED_LINES} lines on Discord mobile, and expanded
+ * otherwise.
  *
  * @param {CollapsedSection} section - The item's label and markdown sections.
  * @returns {APICollapsibleComponent | undefined} The collapsible, or `undefined` if the section has nothing to show.
@@ -52,10 +57,12 @@ function collapsible(section: CollapsedSection): APICollapsibleComponent | undef
   if (content.length === 0) {
     return undefined;
   }
-  return {
-    type: ComponentType.Collapsible,
-    items: [{ label: section.label, components: content.map((text) => textDisplay(text)) }],
-  };
+  const lines = content.reduce((total, text) => total + estimateMobileLines(text), 0);
+  const item: APICollapsibleItem = { label: section.label, components: content.map((text) => textDisplay(text)) };
+  if (lines <= MAX_EXPANDED_LINES) {
+    item.expanded = true;
+  }
+  return { type: ComponentType.Collapsible, items: [item] };
 }
 
 /**
@@ -121,9 +128,12 @@ export interface GithubRepository {
   html_url: string;
 }
 
-/** Markdown shown in a collapsed item, e.g. a comment body, which the reader expands to see. */
+/**
+ * Markdown shown in a collapsible item, e.g. a comment body. It starts collapsed when long, so the reader expands it to
+ * see it, and expanded when short.
+ */
 export interface CollapsedSection {
-  /** Plain text shown on the item while it's collapsed, e.g. "Comment"; Discord doesn't render markdown here. */
+  /** Plain text shown on the item, e.g. "Comment"; Discord doesn't render markdown here. */
   label: string;
   /** Markdown sections shown when the item is expanded; each becomes its own text display. */
   content: (string | undefined)[];
@@ -148,7 +158,7 @@ export interface GithubMessage {
   sender?: GithubUser | null | undefined;
   /**
    * Extra sections, e.g. an assignee or a comment body. Each markdown section becomes its own text display; each
-   * collapsed section becomes a collapsible, for long text like comment bodies.
+   * collapsed section becomes a collapsible, for text that may be long, like comment bodies.
    */
   body?: (BodySection | undefined)[] | undefined;
   /** Short markdown details shown in the footer next to the repository, e.g. a branch name. */

@@ -27,10 +27,10 @@ export function formatBody(markdown: string | null | undefined, maxLength = BODY
 }
 
 /**
- * Formats long GitHub markdown, e.g. a comment or an issue body, for Discord inside a collapsed item, so it doesn't
- * fill the channel until the reader expands it.
+ * Formats GitHub markdown that may be long, e.g. a comment or an issue body, for Discord inside a collapsible item. The
+ * item starts collapsed if the text is long, so it doesn't fill the channel until the reader expands it.
  *
- * @param {string} label - Plain text shown on the collapsed item, e.g. "Comment".
+ * @param {string} label - Plain text shown on the item, e.g. "Comment".
  * @param {string | null | undefined} markdown - Markdown from GitHub.
  * @returns {CollapsedSection} The collapsed section; it shows nothing if there is no text.
  */

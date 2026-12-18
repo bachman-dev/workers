@@ -8,6 +8,13 @@ const TABLE_DELIMITER_ROW = /^ *\|? *:?-+:? *(?:\| *:?-+:? *)*\|? *$/v;
 const MARKDOWN_SPECIAL_CHARACTERS = /[\\*_~`\|\[\]<]/gv;
 // Characters that only start a heading, list, or quote at the beginning of a line
 const MARKDOWN_LINE_START_CHARACTERS = /^[#\->]/v;
+// About how many characters of message text fit on one line on Discord mobile, inside a container and a collapsible on
+// a typical phone. It errs low, so text near the cutoff counts as longer rather than shorter.
+const MOBILE_CHARACTERS_PER_LINE = 40;
+// A masked link, of which Discord shows only the label
+const MASKED_LINK = /\[(?<label>[^\]]*)\]\([^\)\s]+\)/gv;
+// Markup Discord doesn't show: bold, strikethrough, spoilers, inline code and backslash escapes
+const HIDDEN_MARKUP = /\*\*|~~|\|\||`|\\(?=.)/gv;
 
 // HTML tags GitHub renders that Discord shows as raw text, so they are dropped while keeping their contents
 const STRIPPED_HTML_TAGS =
@@ -230,6 +237,22 @@ export function formatMarkdown(markdown: string | null | undefined, maxLength: n
   }
   const converted = convertMarkdown(markdown);
   return converted === "" ? undefined : truncateMarkdown(converted, maxLength);
+}
+
+/**
+ * Estimates how many lines markdown takes up on Discord mobile, counting both line breaks and long lines that wrap.
+ * Link URLs and markup Discord hides don't count toward a line's length.
+ *
+ * @param {string} markdown - Discord markdown, e.g. from {@link formatMarkdown}.
+ * @returns {number} The estimated number of lines, at least 1.
+ */
+export function estimateMobileLines(markdown: string): number {
+  let lines = 0;
+  for (const line of markdown.split("\n")) {
+    const visible = line.replaceAll(MASKED_LINK, "$<label>").replaceAll(HIDDEN_MARKUP, "");
+    lines += Math.max(1, Math.ceil(visible.length / MOBILE_CHARACTERS_PER_LINE));
+  }
+  return lines;
 }
 
 /**
