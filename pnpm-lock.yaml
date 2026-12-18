@@ -222,8 +222,8 @@ importers:
         specifier: 2.6.3
         version: 2.6.3
       discord-api-types:
-        specifier: 0.38.63
-        version: 0.38.63
+        specifier: 0.38.64
+        version: 0.38.64
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 5.20261211.1
@@ -1669,8 +1669,8 @@ packages:
   devtools-protocol@0.0.1182435:
     resolution: {integrity: sha512-EmlkWb62wSbQNE1gRZZsi4KZYRaF5Skpp183LhRU7+sadKR06O1dHCjZmFSEG6Kv7P6S/UYLxcY3NlYwqKM99w==}
 
-  discord-api-types@0.38.63:
-    resolution: {integrity: sha512-pF6Qq+htBYCFqIxUWdekF1at2kVVGJ5d1d6n3QkIdLyElofFUOsAsgmfdgs+W7qT5MqnQyLzJRgptJ5i3jDwHg==}
+  discord-api-types@0.38.64:
+    resolution: {integrity: sha512-86cY141WU4rnn8sa0wBrfth/p3k5fIxUSu4qAMD1R0gzDWlBfDGEhxT/mk7x4HXQ0SLSp8qpuYebbP6rUgydGg==}
 
   dotenv@16.3.1:
     resolution: {integrity: sha512-IPzF4w4/Rd94bA9imS68tZBaYyBWSCE47V1RGuMrB94iyTOIEwRmVL2x/4An+6mETpLrKJ5hQkB8W4kFAadeIQ==}
@@ -2662,14 +2662,14 @@ snapshots:
       '@sapphire/async-queue': 1.5.5
       '@sapphire/snowflake': 3.5.5
       '@vladfrangu/async_event_emitter': 2.4.7
-      discord-api-types: 0.38.63
+      discord-api-types: 0.38.64
       magic-bytes.js: 1.13.1
       tslib: 2.9.1
       undici: 6.29.2
 
   '@discordjs/util@1.2.0':
     dependencies:
-      discord-api-types: 0.38.63
+      discord-api-types: 0.38.64
 
   '@drizzle-team/brocli@0.12.1': {}
 
@@ -3408,7 +3408,7 @@ snapshots:
 
   devtools-protocol@0.0.1182435: {}
 
-  discord-api-types@0.38.63: {}
+  discord-api-types@0.38.64: {}
 
   dotenv@16.3.1: {}
 
