@@ -1,7 +1,7 @@
 import type { GithubWebhookPayload } from "../../types/github.ts";
 import { escapeMarkdown } from "../markdown.ts";
 import { type GithubMessage, markdownLink, userLink } from "../message.ts";
-import { code, formatBody, humanize, repositoryUrl } from "./util.ts";
+import { code, collapsedBody, humanize, repositoryUrl } from "./util.ts";
 
 function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
@@ -148,11 +148,16 @@ export function releaseMessage(payload: GithubWebhookPayload<"release">): Github
             ...message,
             status: "Draft",
             title: `Draft ${kind.toLowerCase()} created`,
-            body: [formatBody(release.body)],
+            body: [collapsedBody("Release notes", release.body)],
           }
         : undefined;
     case "published":
-      return { ...message, status: "Success", title: `${kind} published`, body: [formatBody(release.body)] };
+      return {
+        ...message,
+        status: "Success",
+        title: `${kind} published`,
+        body: [collapsedBody("Release notes", release.body)],
+      };
     case "unpublished":
       return { ...message, status: "Draft", title: `${kind} unpublished` };
     case "deleted":

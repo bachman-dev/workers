@@ -1,4 +1,5 @@
 import {
+  type APICollapsibleComponent,
   type APIComponentInContainer,
   type APIContainerComponent,
   type APITextDisplayComponent,
@@ -38,6 +39,36 @@ function userLink(user: GithubUser): string {
 
 function textDisplay(content: string): APITextDisplayComponent {
   return { type: ComponentType.TextDisplay, content };
+}
+
+/**
+ * Builds a collapsible with a single collapsed item, so long text such as a comment body doesn't fill the channel.
+ *
+ * @param {CollapsedSection} section - The item's label and markdown sections.
+ * @returns {APICollapsibleComponent | undefined} The collapsible, or `undefined` if the section has nothing to show.
+ */
+function collapsible(section: CollapsedSection): APICollapsibleComponent | undefined {
+  const content = section.content.filter((text): text is string => text !== undefined && text !== "");
+  if (content.length === 0) {
+    return undefined;
+  }
+  return {
+    type: ComponentType.Collapsible,
+    items: [{ label: section.label, components: content.map((text) => textDisplay(text)) }],
+  };
+}
+
+/**
+ * Builds the component for one body section: a text display for markdown, or a collapsible for a collapsed section.
+ *
+ * @param {BodySection | undefined} section - The section.
+ * @returns {APIComponentInContainer | undefined} The component, or `undefined` if the section has nothing to show.
+ */
+function bodyComponent(section: BodySection | undefined): APIComponentInContainer | undefined {
+  if (typeof section === "object") {
+    return collapsible(section);
+  }
+  return section === undefined || section === "" ? undefined : textDisplay(section);
 }
 
 function header(message: GithubMessage): APIComponentInContainer[] {
@@ -90,6 +121,17 @@ export interface GithubRepository {
   html_url: string;
 }
 
+/** Markdown shown in a collapsed item, e.g. a comment body, which the reader expands to see. */
+export interface CollapsedSection {
+  /** Plain text shown on the item while it's collapsed, e.g. "Comment"; Discord doesn't render markdown here. */
+  label: string;
+  /** Markdown sections shown when the item is expanded; each becomes its own text display. */
+  content: (string | undefined)[];
+}
+
+/** A body section: markdown shown as is, or a {@link CollapsedSection} for long text. */
+export type BodySection = string | CollapsedSection;
+
 /** A link button shown at the bottom of a message, e.g. to view an issue on GitHub. */
 export interface MessageLink {
   label: string;
@@ -104,8 +146,11 @@ export interface GithubMessage {
   subject?: string | undefined;
   /** The user who triggered the event, shown with their avatar. */
   sender?: GithubUser | null | undefined;
-  /** Extra markdown sections, e.g. a comment body; each becomes its own text display. */
-  body?: (string | undefined)[] | undefined;
+  /**
+   * Extra sections, e.g. an assignee or a comment body. Each markdown section becomes its own text display; each
+   * collapsed section becomes a collapsible, for long text like comment bodies.
+   */
+  body?: (BodySection | undefined)[] | undefined;
   /** Short markdown details shown in the footer next to the repository, e.g. a branch name. */
   details?: (string | undefined)[] | undefined;
   repository?: GithubRepository | undefined;
@@ -134,12 +179,11 @@ export function buildGithubMessage(message: GithubMessage, context: MessageConte
   }
   components.push(...header(message));
 
-  const body = message.body?.filter((section): section is string => section !== undefined && section !== "") ?? [];
+  const body = (message.body ?? [])
+    .map((section) => bodyComponent(section))
+    .filter((component) => component !== undefined);
   if (body.length > 0) {
-    components.push(
-      { type: ComponentType.Separator, divider: true, spacing: SeparatorSpacingSize.Small },
-      ...body.map((section) => textDisplay(section)),
-    );
+    components.push({ type: ComponentType.Separator, divider: true, spacing: SeparatorSpacingSize.Small }, ...body);
   }
 
   const footer = [
