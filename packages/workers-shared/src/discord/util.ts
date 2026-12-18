@@ -46,7 +46,8 @@ export class ComponentLimitError extends Error {
 
 /**
  * Counts a component plus every component nested under it. A collapsible's items don't count themselves, but the
- * components inside each item do.
+ * components inside each item do. Likewise, an overflow menu's groups don't count, but the menu action items in each
+ * group do.
  *
  * @param {APIMessageComponent} component - The component to count.
  * @returns {number} The total number of components, including `component` itself.
@@ -60,6 +61,10 @@ export function countComponents(component: APIMessageComponent): number {
       return component.items
         .flatMap((item) => item.components)
         .reduce((total, child) => total + countComponents(child), 1);
+    case ComponentType.OverflowMenu:
+      return component.groups
+        .flatMap((group) => group.components)
+        .reduce((total, child) => total + countComponents(child), 1);
     case ComponentType.Section:
       return component.components.reduce(
         (total, child) => total + countComponents(child),
@@ -72,8 +77,8 @@ export function countComponents(component: APIMessageComponent): number {
 
 /**
  * Counts the characters of text a component displays, plus the text of every component nested under it. Text displays,
- * button labels, media descriptions, and collapsible item labels and descriptions all count toward a message's text
- * limit.
+ * button labels, media descriptions, collapsible item labels and descriptions, and overflow menu group labels and menu
+ * action item labels and descriptions all count toward a message's text limit.
  *
  * @param {APIMessageComponent} component - The component to count.
  * @returns {number} The total length of the text displayed by `component` and its children.
@@ -90,6 +95,15 @@ export function countTextLength(component: APIMessageComponent): number {
           (total, child) => total + countTextLength(child),
           component.items.reduce((total, item) => total + item.label.length + (item.description?.length ?? 0), 0),
         );
+    case ComponentType.OverflowMenu:
+      return component.groups
+        .flatMap((group) => group.components)
+        .reduce(
+          (total, child) => total + countTextLength(child),
+          component.groups.reduce((total, group) => total + (group.label?.length ?? 0), 0),
+        );
+    case ComponentType.MenuActionItem:
+      return component.label.length + (component.description?.length ?? 0);
     case ComponentType.Section:
       return component.components.reduce(
         (total, child) => total + countTextLength(child),
