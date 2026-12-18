@@ -1,6 +1,6 @@
 import type { GithubWebhookPayload } from "../../types/github.ts";
 import { type GithubMessage, userLink } from "../message.ts";
-import { EXCERPT_LENGTH, assigneeLine, code, formatBody, humanize, issueLink } from "./util.ts";
+import { EXCERPT_LENGTH, assigneeLine, code, collapsedBody, formatBody, humanize, issueLink } from "./util.ts";
 
 function branches(
   pullRequest: { base: { ref: string }; head: { label: string | null; ref: string } },
@@ -24,8 +24,18 @@ export function pullRequestMessage(payload: GithubWebhookPayload<"pull_request">
   switch (payload.action) {
     case "opened":
       return pullRequest.draft === true
-        ? { ...message, status: "Draft", title: "Draft pull request opened", body: [formatBody(pullRequest.body)] }
-        : { ...message, status: "Info", title: "Pull request opened", body: [formatBody(pullRequest.body)] };
+        ? {
+            ...message,
+            status: "Draft",
+            title: "Draft pull request opened",
+            body: [collapsedBody("Body text", pullRequest.body)],
+          }
+        : {
+            ...message,
+            status: "Info",
+            title: "Pull request opened",
+            body: [collapsedBody("Body text", pullRequest.body)],
+          };
     case "closed":
       return pullRequest.merged === true
         ? { ...message, status: "Success", title: "Pull request merged" }
@@ -72,7 +82,7 @@ export function pullRequestReviewMessage(
   const message = {
     subject: `On ${issueLink(pullRequest)}`,
     sender,
-    body: [formatBody(review.body)],
+    body: [collapsedBody("Review", review.body)],
     repository,
     link: { label: "View review", url: review.html_url },
   } satisfies Partial<GithubMessage>;
@@ -109,7 +119,7 @@ export function pullRequestReviewCommentMessage(
         title: comment.in_reply_to_id === undefined ? "New review comment" : "New review reply",
         subject: `On ${issueLink(pullRequest)}`,
         sender,
-        body: [formatBody(comment.body)],
+        body: [collapsedBody("Comment", comment.body)],
         details: [code(location)],
         repository,
         link: { label: "View comment", url: comment.html_url },

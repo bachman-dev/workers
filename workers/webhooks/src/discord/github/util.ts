@@ -1,5 +1,5 @@
 import { escapeMarkdown, formatMarkdown } from "../markdown.ts";
-import { type GithubRepository, type GithubUser, markdownLink, userLink } from "../message.ts";
+import { type CollapsedSection, type GithubRepository, type GithubUser, markdownLink, userLink } from "../message.ts";
 
 // GitHub shows the first seven characters of a commit SHA
 const SHORT_SHA_LENGTH = 7;
@@ -24,6 +24,18 @@ export interface GithubIssueLike {
  */
 export function formatBody(markdown: string | null | undefined, maxLength = BODY_LENGTH): string | undefined {
   return formatMarkdown(markdown, maxLength);
+}
+
+/**
+ * Formats GitHub markdown that may be long, e.g. a comment or an issue body, for Discord inside a collapsible item. The
+ * item starts collapsed if the text is long, so it doesn't fill the channel until the reader expands it.
+ *
+ * @param {string} label - Plain text shown on the item, e.g. "Comment".
+ * @param {string | null | undefined} markdown - Markdown from GitHub.
+ * @returns {CollapsedSection} The collapsed section; it shows nothing if there is no text.
+ */
+export function collapsedBody(label: string, markdown: string | null | undefined): CollapsedSection {
+  return { label, content: [formatBody(markdown)] };
 }
 
 /**

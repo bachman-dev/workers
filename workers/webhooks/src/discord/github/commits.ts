@@ -1,7 +1,7 @@
 import type { GithubWebhookPayload } from "../../types/github.ts";
 import { escapeMarkdown, firstLine } from "../markdown.ts";
 import { type GithubMessage, type MessageStatus, markdownLink } from "../message.ts";
-import { EXCERPT_LENGTH, code, commitLink, formatBody, refLink, repositoryUrl } from "./util.ts";
+import { EXCERPT_LENGTH, code, collapsedBody, commitLink, formatBody, refLink, repositoryUrl } from "./util.ts";
 
 const MAX_LISTED_COMMITS = 5;
 const MAX_COMMIT_MESSAGE_LENGTH = 100;
@@ -33,7 +33,7 @@ export function commitCommentMessage(payload: GithubWebhookPayload<"commit_comme
     title: "New commit comment",
     subject: `On commit ${commitLink(repository, comment.commit_id)}`,
     sender,
-    body: [formatBody(comment.body)],
+    body: [collapsedBody("Comment", comment.body)],
     details: [typeof path === "string" ? code(typeof line === "number" ? `${path}:${line}` : path) : undefined],
     repository,
     link: { label: "View comment", url: comment.html_url },

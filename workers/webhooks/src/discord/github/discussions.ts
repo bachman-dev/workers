@@ -1,7 +1,7 @@
 import type { GithubWebhookPayload } from "../../types/github.ts";
 import { escapeMarkdown } from "../markdown.ts";
 import { type GithubMessage, userLink } from "../message.ts";
-import { EXCERPT_LENGTH, formatBody, humanize, issueLink } from "./util.ts";
+import { EXCERPT_LENGTH, collapsedBody, formatBody, humanize, issueLink } from "./util.ts";
 
 export function discussionMessage(payload: GithubWebhookPayload<"discussion">): GithubMessage | undefined {
   const { discussion, repository, sender } = payload;
@@ -15,7 +15,12 @@ export function discussionMessage(payload: GithubWebhookPayload<"discussion">): 
 
   switch (payload.action) {
     case "created":
-      return { ...message, status: "Info", title: "Discussion created", body: [formatBody(discussion.body)] };
+      return {
+        ...message,
+        status: "Info",
+        title: "Discussion created",
+        body: [collapsedBody("Body text", discussion.body)],
+      };
     case "closed": {
       const reason = discussion.state_reason;
       if (reason === "resolved") {
@@ -69,7 +74,7 @@ export function discussionCommentMessage(
         title: comment.parent_id === null ? "New discussion comment" : "New discussion reply",
         subject: `On ${issueLink(discussion)}`,
         sender,
-        body: [formatBody(comment.body)],
+        body: [collapsedBody("Comment", comment.body)],
         repository,
         link: { label: "View comment", url: comment.html_url },
       };

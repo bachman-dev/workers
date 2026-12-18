@@ -1,6 +1,14 @@
 import type { GithubWebhookPayload } from "../../types/github.ts";
 import type { GithubMessage, MessageLink } from "../message.ts";
-import { EXCERPT_LENGTH, type GithubIssueLike, assigneeLine, formatBody, humanize, issueLink } from "./util.ts";
+import {
+  EXCERPT_LENGTH,
+  type GithubIssueLike,
+  assigneeLine,
+  collapsedBody,
+  formatBody,
+  humanize,
+  issueLink,
+} from "./util.ts";
 
 export function issuesMessage(payload: GithubWebhookPayload<"issues">): GithubMessage | undefined {
   const { issue, repository, sender } = payload;
@@ -13,7 +21,7 @@ export function issuesMessage(payload: GithubWebhookPayload<"issues">): GithubMe
 
   switch (payload.action) {
     case "opened":
-      return { ...message, status: "Info", title: "Issue opened", body: [formatBody(issue.body)] };
+      return { ...message, status: "Info", title: "Issue opened", body: [collapsedBody("Body text", issue.body)] };
     case "closed": {
       const reason = issue.state_reason;
       if (typeof reason !== "string" || reason === "completed") {
@@ -68,7 +76,7 @@ export function issueCommentMessage(payload: GithubWebhookPayload<"issue_comment
         title: `New ${kind} comment`,
         subject: `On ${issueLink(issue)}`,
         sender,
-        body: [formatBody(comment.body)],
+        body: [collapsedBody("Comment", comment.body)],
         repository,
         link: { label: "View comment", url: comment.html_url },
       };
