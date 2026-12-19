@@ -11,9 +11,19 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 
 import { findCommand } from "../../commands/index.ts";
+import { botRest } from "../../durable/gateway/api.ts";
+import { type InteractionAccess, checkInteractionAccess } from "../../guilds.ts";
 import type { Env } from "../../types/cloudflare.ts";
+import { ephemeral } from "../interactions/reply.ts";
 import handleScreenButton, { SCREEN_BUTTON_PREFIX } from "../interactions/screen-button.ts";
 import verifiedDiscordRequest from "../middleware/discord.ts";
+
+/** What the bot says instead of answering an interaction it won't answer. */
+const REFUSALS: Readonly<Record<Exclude<InteractionAccess, "allowed">, string>> = {
+  "other-server": "Bona Fide Bot isn't available in this server.",
+  "not-member": "Bona Fide Bot is a perk for members of the Bona Fide server.",
+  unverified: "Couldn't check that you're in the Bona Fide server. Try again in a moment.",
+};
 
 const index = new Hono<{ Bindings: Env }>();
 
@@ -21,6 +31,19 @@ index.get("/", (ctx) => ctx.json({ success: true, message: "Point Discord to thi
 
 index.post("/", verifiedDiscordRequest, async (ctx) => {
   const interaction = await ctx.req.json<APIInteraction>();
+  if (interaction.type !== InteractionType.Ping) {
+    const access = await checkInteractionAccess(interaction, ctx.env, botRest(ctx.env.DISCORD_APP_SECRET));
+    if (access !== "allowed") {
+      return ctx.json(
+        interaction.type === InteractionType.ApplicationCommandAutocomplete
+          ? ({
+              type: InteractionResponseType.ApplicationCommandAutocompleteResult,
+              data: { choices: [] },
+            } satisfies APIApplicationCommandAutocompleteResponse)
+          : ephemeral(REFUSALS[access]),
+      );
+    }
+  }
   switch (interaction.type) {
     case InteractionType.Ping:
       return ctx.json({ type: InteractionResponseType.Pong } satisfies APIInteractionResponsePong);

@@ -11,6 +11,7 @@ export {
   GatewayIntentBits,
   GatewayOpcodes,
   GatewayVersion,
+  InteractionContextType,
   InteractionResponseType,
   InteractionType,
   MessageFlags,

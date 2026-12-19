@@ -7,7 +7,9 @@ import {
   type APIInteractionResponseChannelMessageWithSource,
   ApplicationCommandOptionType,
   ApplicationCommandType,
+  ApplicationIntegrationType,
   type DiscordChatCommand,
+  InteractionContextType,
   type RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from "@bachman-dev/workers-shared/discord";
 import {
@@ -82,6 +84,9 @@ const data: RESTPostAPIChatInputApplicationCommandsJSONBody = {
   description: "Edit the mail screener's sender lists",
   // Only admins see it; the owner check is the real gate
   default_member_permissions: "0",
+  // Only through the server install, and only in a server: never through a user install, in DMs or in group DMs
+  integration_types: [ApplicationIntegrationType.GuildInstall],
+  contexts: [InteractionContextType.Guild],
   options: [
     {
       type: ApplicationCommandOptionType.Subcommand,

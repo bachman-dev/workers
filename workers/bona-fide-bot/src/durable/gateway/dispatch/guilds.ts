@@ -1,12 +1,16 @@
 import { GatewayDispatchEvents } from "@bachman-dev/workers-shared/discord";
 
+import { homeGuildId, leaveOtherGuilds } from "../../../guilds.ts";
 import logDispatch from "./log.ts";
 import type { DispatchHandlers } from "./types.ts";
 
 /** Events for the GUILDS intent. */
 const guildsHandlers = {
   // Guilds
-  [GatewayDispatchEvents.GuildCreate]: (payload, context): void => {
+  // Sent for every guild after Ready, and as soon as the bot joins one, so this is where it leaves any but Bona Fide. It
+  // goes through the full sweep, which checks the bot is in the home guild first, so a wrong DISCORD_GUILD_ID never
+  // makes it leave Bona Fide.
+  [GatewayDispatchEvents.GuildCreate]: async (payload, context): Promise<void> => {
     // The full payload carries every channel, role, member and more, so log a summary.
     logDispatch(context, payload, {
       channels: payload.d.channels.length,
@@ -16,6 +20,9 @@ const guildsHandlers = {
       roles: payload.d.roles.length,
       threads: payload.d.threads.length,
     });
+    if (payload.d.id !== homeGuildId(context.env)) {
+      await leaveOtherGuilds(context.env, context.rest);
+    }
   },
   [GatewayDispatchEvents.GuildUpdate]: (payload, context): void => {
     logDispatch(context, payload);

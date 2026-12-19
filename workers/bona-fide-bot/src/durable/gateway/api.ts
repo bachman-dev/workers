@@ -17,6 +17,17 @@ function isGatewayBotResult(value: unknown): value is RESTGetAPIGatewayBotResult
 }
 
 /**
+ * Makes a REST client that calls Discord as the bot.
+ *
+ * @param {string} token - The bot token.
+ * @returns {REST} The client.
+ */
+export function botRest(token: string): REST {
+  // Sweepers are setInterval timers, which would keep a Durable Object from being evicted.
+  return new REST({ handlerSweepInterval: 0, hashSweepInterval: 0, version: APIVersion }).setToken(token);
+}
+
+/**
  * Calls Get Gateway Bot for the WSS URL, recommended shard count and session start limits. Discord says not to cache
  * this for long, so callers fetch it whenever they're about to identify.
  *
@@ -24,9 +35,7 @@ function isGatewayBotResult(value: unknown): value is RESTGetAPIGatewayBotResult
  * @returns {Promise<RESTGetAPIGatewayBotResult>} The gateway URL, recommended shards and session start limit.
  */
 export async function getGatewayBot(token: string): Promise<RESTGetAPIGatewayBotResult> {
-  // Sweepers are setInterval timers, which would keep a Durable Object from being evicted.
-  const rest = new REST({ handlerSweepInterval: 0, hashSweepInterval: 0, version: APIVersion }).setToken(token);
-  const result = await rest.get(Routes.gatewayBot());
+  const result = await botRest(token).get(Routes.gatewayBot());
   if (!isGatewayBotResult(result)) {
     throw new TypeError("Unexpected response from Get Gateway Bot");
   }

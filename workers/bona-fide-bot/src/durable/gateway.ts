@@ -10,8 +10,9 @@ import {
 import { log } from "@bachman-dev/workers-shared/util";
 import { DurableObject } from "cloudflare:workers";
 
+import type { GuildRest } from "../guilds.ts";
 import type { Env } from "../types/cloudflare.ts";
-import { getGatewayBot, isUnauthorizedError } from "./gateway/api.ts";
+import { botRest, getGatewayBot, isUnauthorizedError } from "./gateway/api.ts";
 import {
   ACTIVITY_ROTATION_INTERVAL_MS,
   FATAL_CLOSE_CODES,
@@ -132,6 +133,8 @@ async function openSocket(gatewayUrl: string): Promise<WebSocket> {
  */
 export default class DiscordGateway extends DurableObject<Env> {
   private readonly storage: ShardStorage;
+  /** Calls Discord as the bot, for dispatch handlers. */
+  private readonly rest: GuildRest;
   private socket: WebSocket | null = null;
   /** Bumped whenever a socket is dropped, so events and pending work from older sockets are ignored. */
   private connectionId = 0;
@@ -152,6 +155,7 @@ export default class DiscordGateway extends DurableObject<Env> {
   public constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.storage = new ShardStorage(ctx.storage);
+    this.rest = botRest(env.DISCORD_APP_SECRET);
     // SQL calls are synchronous, so the schema is ready before any request or alarm is delivered.
     this.storage.migrate();
   }
@@ -481,7 +485,7 @@ export default class DiscordGateway extends DurableObject<Env> {
       return;
     }
     this.drainingDispatches = true;
-    const context: DispatchContext = { env: this.env, shardId: this.shardId };
+    const context: DispatchContext = { env: this.env, rest: this.rest, shardId: this.shardId };
     try {
       for (let payload = this.pendingDispatches.shift(); payload; payload = this.pendingDispatches.shift()) {
         try {
