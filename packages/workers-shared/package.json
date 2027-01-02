@@ -45,7 +45,7 @@
     "discord-api-types": "0.38.65"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261225.1",
+    "@cloudflare/workers-types": "5.20261227.1",
     "tsdown": "0.23.8"
   }
 }
